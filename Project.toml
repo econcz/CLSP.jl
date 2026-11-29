@@ -1,0 +1,35 @@
+name = "CLSP"
+uuid = "a65e49ba-345a-4264-b9c0-86190a3d426b"
+authors = ["Ilya Bolotov <29724411+econcz@users.noreply.github.com>"]
+version = "1.0.0"
+
+[deps]
+Clarabel = "61c947e1-3e6d-4ee4-985a-eec8c727bd6e"
+HiGHS = "87dc4568-4c63-4d18-b0c0-bb2238e4078b"
+JuMP = "4076af6c-e467-56ae-b986-b466b2749572"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Logging = "56ddb016-857b-54e1-b83d-db4d58db5568"
+OSQP = "ab2f91bb-94b4-55e3-9ba0-7f65df51de79"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+
+[compat]
+Clarabel = "0.11"
+HiGHS = "1"
+JuMP = "1.20"
+LinearAlgebra = "1"
+Logging = "1"
+OSQP = "0.8"
+Printf = "1"
+Random = "1"
+SpecialFunctions = "2"
+Statistics = "1"
+julia = "1.10"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]
