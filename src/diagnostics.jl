@@ -6,7 +6,8 @@ function _refit!(tmp::CLSPModel, model::CLSPModel; alpha = model.alpha,
         solve!(tmp; final = model.final, alpha = alpha, r = model.r_max,
                rcond = model.rcond, tolerance = model.tolerance,
                bounds = model.bounds, slack_sign = model.slack_sign,
-               iteration_limit = model.iteration_limit, kwargs...)
+               iteration_limit = model.iteration_limit,
+               cond_tolerance = model.cond_tolerance, kwargs...)
     end
 end
 

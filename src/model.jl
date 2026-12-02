@@ -17,12 +17,12 @@ names of the attributes of the pyclsp class:
 | `spec` | inputs of the fit specification (a `Dict{Symbol, Any}`): `problem`, `C`, `S`, `M`, `m`, `p`, `i`, `j`, `zero_diagonal` |
 | `C_idx`, `S_idx` | size (rows, columns) of the `C` block, and the column range (first, last) (1-based) of the `S` block in `A` (empty if last < first) |
 | `b`, `Z` | right-hand side and projector |
-| `rcond`, `tolerance`, `iteration_limit`, `final`, `alpha`, `bounds`, `slack_sign`, `scale` | settings of the fit (`bounds` as supplied) |
+| `rcond`, `tolerance`, `cond_tolerance`, `iteration_limit`, `final`, `alpha`, `bounds`, `slack_sign`, `scale` | settings of the fit (`bounds` as supplied; `cond_tolerance` `nothing` for the internal cutoff) |
 | `x_lb`, `x_ub` | normalized lower and upper bounds on `x` (−`Inf`/`Inf` if unbounded) |
 | `zhat`, `zhat0` | first-step estimate and the unbounded first-step estimate `A`\\_k⁺`b` (for the final `Q` if `r` > 1), the anchor of the second step |
 | `r`, `r_max` | number of refinement iterations performed and requested |
 | `rank`, `sv_discarded` | effective rank of `A`·`Z` (of `A`·`Z`·D if `scale` is `true`) and the singular values at or below the cutoff (empty if none) |
-| `fixed`, `fixed_at` | `Vector{Bool}` over `z` of the components at a bound at the termination of the first step, and the first-step pass at which each was fixed (0 = free) |
+| `fixed`, `fixed_at` | `Vector{Bool}` over `z` of the components in the final working set of the first step (fixed at a bound; a free component can also end at a bound), and the first-step pass at which each was fixed (0 = free) |
 | `z`, `x`, `y` | final solution (equal to `zhat` if the second step is disabled or falls back), its variable part (`m` × `p` matrix or column vector) and its slack part (the `S` slacks followed by the residual slacks of `Q`) |
 | `rho` | smallest residual norm ‖`b` − w*‖₂ within the numerical range of `A` under the bounds (`nothing` if `final = false`) |
 | `residual` | ‖`b` − `A``z`‖₂ of the returned `z` with the original `A` |
@@ -46,6 +46,7 @@ mutable struct CLSPModel
     Z                    :: Union{Nothing, MatF}       # B-D subspace matrix
     rcond                :: Union{Bool, Float64}       # regularization
     tolerance            :: Float64                    # tolerance
+    cond_tolerance       :: Union{Nothing, Float64}    # cutoff of kappa
     iteration_limit      :: Int                        # limit  of iterations
     bounds               :: Any                        # bounds on x
     x_lb                 :: Union{Nothing, VecF}       # lower bounds on x
@@ -105,7 +106,7 @@ An empty (unfitted) CLSP model with the default settings.
 """
 CLSPModel() = CLSPModel(
     nothing, nothing, nothing, nothing, nothing, nothing, nothing,
-    false, sqrt(eps(Float64)), 50, nothing, nothing, nothing, false, false,
+    false, sqrt(eps(Float64)), nothing, 50, nothing, nothing, nothing, false, false,
     0, 1, nothing, nothing, nothing, nothing, nothing, nothing, true,
     nothing, nothing, nothing, nothing, nothing, nothing, nothing,
     NaN, NaN, NaN, nothing, Float64[], Float64[], Float64[], Float64[],

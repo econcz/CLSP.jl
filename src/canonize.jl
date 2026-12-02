@@ -55,6 +55,12 @@ function canonize!(model::CLSPModel, problem::AbstractString = "";
                 M_diag[k, (k - 1) * p + k] = 1.0
             end
             n_C  = size(C, 1)
+            # b holds the C and M rows only; the zeros are appended here
+            n_rhs = n_C + (M_flag ? 0 : size(M, 1))
+            length(bvec) == n_rhs ||
+                throw(CLSPError("b must have $n_rhs rows (C and M; the " *
+                                "$(min(m, p)) zero-diagonal rows are " *
+                                "appended), got $(length(bvec))."))
             M    = M_flag ? M_diag : vcat(M, M_diag)
             bvec = M_flag ? vcat(bvec[1:min(n_C, length(bvec))],
                                  zeros(min(m, p))) :

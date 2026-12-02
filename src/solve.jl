@@ -202,7 +202,17 @@ function solve!(model::CLSPModel; alpha = nothing, kwargs...)
          0 <= alpha <= 1) ||
         throw(CLSPError("alpha must be a single value in [0, 1], got " *
                         "$(repr(alpha))."))
-    _solve_instance!(model; alpha = alpha, kwargs...)
+    # a failed (re)fit leaves the model as it was, not a mix of the new
+    # inputs and the old solution
+    state = deepcopy(model)
+    try
+        _solve_instance!(model; alpha = alpha, kwargs...)
+    catch
+        for f in fieldnames(CLSPModel)
+            setfield!(model, f, getfield(state, f))
+        end
+        rethrow()
+    end
 end
 
 function _solve_instance!(model::CLSPModel; problem = "", C = nothing,
@@ -238,6 +248,9 @@ function _solve_instance!(model::CLSPModel; problem = "", C = nothing,
          isfinite(cond_tolerance) && 0 <= cond_tolerance < 1) ||
         throw(CLSPError("cond_tolerance must be nothing or a finite number " *
                         "in [0, 1)."))
+    # kept for the refits of corr() (nothing: the internal cutoff)
+    model.cond_tolerance = cond_tolerance === nothing ? nothing :
+                           Float64(cond_tolerance)
     solver === nothing || solver isa AbstractString ||
         throw(CLSPError("solver must be nothing or the name of a solver " *
                         "(a string)."))
@@ -306,12 +319,19 @@ function _solve_instance!(model::CLSPModel; problem = "", C = nothing,
     slack_sign === nothing || (model.slack_sign = Bool(slack_sign))
     scale      === nothing || (model.scale      = Bool(scale))
     tol = model.tolerance
-    (size(model.Z, 1) == size(model.Z, 2) == n_col &&
-     _allclose(model.Z, model.Z'; atol = tol) &&
-     _allclose(model.Z * model.Z, model.Z; atol = tol)) ||
+    size(model.Z, 1) == size(model.Z, 2) == n_col ||
         throw(CLSPError("Matrix Z must be symmetric, idempotent and match " *
                         "the number of columns in A: expected ($n_col, " *
                         "$n_col), got $(size(model.Z))."))
+    # an absolute test (rtol = 0): the entries of a projector are at most 1
+    # in absolute value, and rtol = 1e-5 accepted, e.g. Z = 0.999995 for
+    # tolerance = 1e-12
+    (_allclose(model.Z, model.Z'; atol = tol, rtol = 0) &&
+     _allclose(model.Z * model.Z, model.Z; atol = tol, rtol = 0)) ||
+        throw(CLSPError("Matrix Z must be symmetric, idempotent and match " *
+                        "the number of columns in A: Z is ($n_col, " *
+                        "$n_col) but not symmetric and idempotent (within " *
+                        "tolerance)."))
     # (x_lb), (x_ub) Bounds on x and, if signed, on the S-block slacks
     model.x_lb, model.x_ub = _bounds(model.bounds, n_x)
     S_idx = model.S_idx
@@ -387,11 +407,13 @@ function _solve_instance!(model::CLSPModel; problem = "", C = nothing,
         u0          = _in_Z(model.Z, V_k * ((U_k' * model.b) ./ sv.S[keep]))
         model.zhat0 = d .* u0
         # solve the bounded least-squares problem on A_k (BVLS); the bound
-        # tolerance tolerance·max(1, max|b| / max|A·Z|) is in the units of z
-        # (max|b| if A is of 0/1, e.g. a table) and converted to u (/ d)
+        # tolerance tolerance·max|b| / max|A·Z| is in the units of z (max|b|
+        # if A is of 0/1, e.g. a table; 1 if b = 0) and converted to u (/ d);
+        # no floor of 1, so that a table in units of 1e-9 is fitted as in
+        # units of 1
         a_max = maximum(abs, AZ; init = 0.0)
-        s_z   = max(1.0, maximum(abs, model.b; init = 0.0) /
-                         (a_max > 0 ? a_max : 1.0))
+        s_z   = maximum(abs, model.b; init = 0.0) / (a_max > 0 ? a_max : 1.0)
+        s_z   = isfinite(s_z) && s_z > 0 ? s_z : 1.0
         if bounded
             step1    = _bvls(A_k, model.b, lb_u, ub_u, diag(model.Z) .> 0.5,
                              model.tolerance, model.iteration_limit, U_k;

@@ -267,4 +267,42 @@ end
     @test abs(m.z[1]) < 1e-12 && abs(m.residual - sqrt(2)) < 1e-12
 end
 
+
+@testset "1.0.1: failed refit, corr() cutoff, surplus RHS, units" begin
+    m = clsp(C = reshape([1.0], 1, 1), b = [2.0])
+    @test_throws CLSPError solve!(m; C = reshape([1.0], 1, 1), b = [99.0],
+                                  Z = reshape([2.0], 1, 1))
+    @test m.b == [2.0] && m.z ≈ [2.0] && m.residual == 0.0
+    e = try; clsp(C = reshape([1.0], 1, 1), b = [1.0],
+                  Z = reshape([2.0], 1, 1)); catch e; e; end
+    @test occursin("not symmetric and idempotent", sprint(showerror, e))
+    @test solve!(m; b = [3.0]).z ≈ [3.0]
+    C  = diagm([1.0, 1e-8, 1e-10])
+    m  = clsp(C = C, b = ones(3), cond_tolerance = 1e-6)
+    @test m.cond_tolerance == 1e-6
+    ref = [clsp(C = C[setdiff(1:3, i), :], b = ones(2),
+                cond_tolerance = 1e-6).kappaA - m.kappaA for i in 1:3]
+    @test corr(m).rmsa_dkappaA ≈ ref
+    @test clsp(C = C, b = ones(3)).cond_tolerance === nothing
+    @test_throws CLSPError clsp(problem = "ap", m = 2, p = 2,
+                                b = [1.0, 1, 1, 1, 999], zero_diagonal = true)
+    m  = clsp(problem = "ap", m = 2, p = 2, b = [1.0, 1, 1, 1],
+              zero_diagonal = true)
+    @test length(m.b) == 6 && all(m.b[5:6] .== 0)
+    rng = CLSP.Random.Xoshiro(5)
+    C   = rand(rng, 4, 6); b = C * rand(rng, 6)
+    ref = clsp(C = C, b = b, bounds = (0, nothing))
+    for s in (1e-9, 1e9)
+        @test isapprox(vec(clsp(C = C, b = b .* s, bounds = (0, nothing)).x) ./ s,
+                       vec(ref.x); atol = 1e-8)
+    end
+    # the projector check is absolute (rtol = 1e-5 accepted Z = 0.999995)
+    @test_throws CLSPError clsp(C = reshape([1.0], 1, 1), b = [1.0],
+                                Z = reshape([0.999995], 1, 1), tolerance = 1e-12)
+    P = [1.0 1.0; 1.0 -1.0; 0.0 2.0]
+    Z = P * ((P' * P) \ P')
+    m = clsp(C = Matrix(1.0I, 3, 3), b = [1.0, 2, 3], Z = Z)
+    @test isapprox(vec(m.z), Z * [1.0, 2, 3]; atol = 1e-8)
+end
+
 end
